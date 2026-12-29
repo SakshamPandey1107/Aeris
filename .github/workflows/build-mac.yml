@@ -7,18 +7,8 @@ on:
 
 jobs:
   build-mac:
-    name: Build (${{ matrix.arch_label }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest        # Apple Silicon (M1/M2/M3/M4)
-            arch_label: arm64
-            llama_asset: macos-arm64.tar.gz
-          - os: macos-13        # Intel (x86_64)
-            arch_label: x64
-            llama_asset: macos-x64.tar.gz
+    name: Build (arm64)
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
@@ -38,7 +28,7 @@ jobs:
         run: |
           mkdir -p engine
           URL=$(curl -s https://api.github.com/repos/ggml-org/llama.cpp/releases/latest \
-            | python3 -c "import sys,json; assets=json.load(sys.stdin)['assets']; print(next(a['browser_download_url'] for a in assets if '${{ matrix.llama_asset }}' in a['name']))")
+            | python3 -c "import sys,json; assets=json.load(sys.stdin)['assets']; print(next(a['browser_download_url'] for a in assets if 'macos-arm64.tar.gz' in a['name']))")
           echo "Downloading $URL"
           curl -L "$URL" -o engine/llama.tar.gz
           tar -xzf engine/llama.tar.gz -C engine
@@ -62,10 +52,10 @@ jobs:
           mkdir -p dmg_root
           cp -R dist/Aeris.app dmg_root/
           ln -s /Applications dmg_root/Applications
-          hdiutil create -volname "Aeris" -srcfolder dmg_root -ov -format UDZO "Aeris-mac-${{ matrix.arch_label }}.dmg"
+          hdiutil create -volname "Aeris" -srcfolder dmg_root -ov -format UDZO "Aeris-mac-arm64.dmg"
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Aeris-mac-${{ matrix.arch_label }}
-          path: Aeris-mac-${{ matrix.arch_label }}.dmg
+          name: Aeris-mac-arm64
+          path: Aeris-mac-arm64.dmg

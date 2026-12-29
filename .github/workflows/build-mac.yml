@@ -1,4 +1,4 @@
-name: Build Aeris for macOS
+name: Build Aeris for macOS (Intel)
 
 on:
   workflow_dispatch:
@@ -6,9 +6,9 @@ on:
     branches: [ main ]
 
 jobs:
-  build-mac:
-    name: Build (arm64)
-    runs-on: macos-latest
+  build-mac-intel:
+    name: Build (x64)
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout repository
@@ -24,11 +24,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install pyinstaller pywebview customtkinter psutil pypdf ddgs primp
 
-      - name: Download llama.cpp server binary
+      - name: Download llama.cpp server binary (x64)
         run: |
           mkdir -p engine
           URL=$(curl -s https://api.github.com/repos/ggml-org/llama.cpp/releases/latest \
-            | python3 -c "import sys,json; assets=json.load(sys.stdin)['assets']; print(next(a['browser_download_url'] for a in assets if 'macos-arm64.tar.gz' in a['name']))")
+            | python3 -c "import sys,json; assets=json.load(sys.stdin)['assets']; print(next((a['browser_download_url'] for a in assets if 'x64.tar.gz' in a['name'] or 'macos-x64' in a['name']), ''))")
+          test -n "$URL"
           echo "Downloading $URL"
           curl -L "$URL" -o engine/llama.tar.gz
           tar -xzf engine/llama.tar.gz -C engine
@@ -52,10 +53,10 @@ jobs:
           mkdir -p dmg_root
           cp -R dist/Aeris.app dmg_root/
           ln -s /Applications dmg_root/Applications
-          hdiutil create -volname "Aeris" -srcfolder dmg_root -ov -format UDZO "Aeris-mac-arm64.dmg"
+          hdiutil create -volname "Aeris" -srcfolder dmg_root -ov -format UDZO "Aeris-mac-x64.dmg"
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Aeris-mac-arm64
-          path: Aeris-mac-arm64.dmg
+          name: Aeris-mac-x64
+          path: Aeris-mac-x64.dmg

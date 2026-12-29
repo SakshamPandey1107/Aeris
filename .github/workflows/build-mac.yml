@@ -1,0 +1,71 @@
+name: Build Aeris for macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-mac:
+    name: Build (${{ matrix.arch_label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14        # Apple Silicon (M1/M2/M3/M4)
+            arch_label: arm64
+            llama_asset: macos-arm64.tar.gz
+          - os: macos-13        # Intel (x86_64)
+            arch_label: x64
+            llama_asset: macos-x64.tar.gz
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller pywebview customtkinter psutil pypdf ddgs primp
+
+      - name: Download llama.cpp server binary
+        run: |
+          mkdir -p engine
+          URL=$(curl -s https://api.github.com/repos/ggml-org/llama.cpp/releases/latest \
+            | python3 -c "import sys,json; assets=json.load(sys.stdin)['assets']; print(next(a['browser_download_url'] for a in assets if '${{ matrix.llama_asset }}' in a['name']))")
+          echo "Downloading $URL"
+          curl -L "$URL" -o engine/llama.tar.gz
+          tar -xzf engine/llama.tar.gz -C engine
+          rm engine/llama.tar.gz
+          find engine -type f -name "llama-server" -exec chmod +x {} \;
+
+      - name: Build Aeris.app with PyInstaller
+        run: |
+          pyinstaller --noconfirm --windowed --name Aeris \
+            --add-data "ui.html:." \
+            --collect-all webview \
+            --collect-all customtkinter \
+            --collect-all ddgs \
+            --collect-all primp \
+            aeris.py
+          mkdir -p dist/Aeris.app/Contents/MacOS/engine
+          cp -R engine/* dist/Aeris.app/Contents/MacOS/engine/
+
+      - name: Create .dmg installer
+        run: |
+          mkdir -p dmg_root
+          cp -R dist/Aeris.app dmg_root/
+          ln -s /Applications dmg_root/Applications
+          hdiutil create -volname "Aeris" -srcfolder dmg_root -ov -format UDZO "Aeris-mac-${{ matrix.arch_label }}.dmg"
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aeris-mac-${{ matrix.arch_label }}
+          path: Aeris-mac-${{ matrix.arch_label }}.dmg

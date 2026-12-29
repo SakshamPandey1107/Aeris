@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14        # Apple Silicon (M1/M2/M3/M4)
+          - os: macos-latest        # Apple Silicon (M1/M2/M3/M4)
             arch_label: arm64
             llama_asset: macos-arm64.tar.gz
           - os: macos-13        # Intel (x86_64)
